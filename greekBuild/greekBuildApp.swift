@@ -1,10 +1,3 @@
-//
-//  greekBuildApp.swift
-//  greekBuild
-//
-//  Created by Dief Myoma on 9/4/26.
-//
-
 import SwiftUI
 import SwiftData
 
@@ -12,12 +5,19 @@ import SwiftData
 struct greekBuildApp: App {
     var sharedModelContainer: ModelContainer = {
         let schema = Schema([
-            Item.self,
+            Exercise.self,
+            WorkoutSession.self,
+            ExerciseSetLog.self,
         ])
         let modelConfiguration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
 
         do {
-            return try ModelContainer(for: schema, configurations: [modelConfiguration])
+            let container = try ModelContainer(for: schema, configurations: [modelConfiguration])
+
+            // Automatically seed the database on launch if it's empty
+            DatabaseSeeder.seedInitialData(modelContext: container.mainContext)
+
+            return container
         } catch {
             fatalError("Could not create ModelContainer: \(error)")
         }

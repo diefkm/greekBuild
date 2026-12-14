@@ -10,8 +10,8 @@ import SwiftUI
 import Charts
 import SwiftData
 
-struct ProgressView: View {
-    @Query private var exercises: [Exercise]
+struct ExerciseProgressView: View {
+    @Query(sort: \Exercise.name) private var exercises: [Exercise]
     @Query(sort: \ExerciseSetLog.timestamp) private var allLogs: [ExerciseSetLog]
 
     @State private var selectedExercise: Exercise?
@@ -82,4 +82,9 @@ struct ProgressView: View {
                 )
             }
     }
+}
+
+#Preview {
+    ExerciseProgressView()
+        .modelContainer(for: [Exercise.self, WorkoutSession.self, ExerciseSetLog.self], inMemory: true)
 }

@@ -1,119 +1,71 @@
-//
-//  EquipmentPickerView.swift
-//  greekBuild
-//
-//  Created by Dief Myoma on 9/7/26.
-//
-
-import Foundation
 import SwiftUI
-import SwiftData
-
-enum EquipmentPreset: String, CaseIterable, Identifiable {
-    case home = "Home"
-    case commercialGym = "Commercial Gym"
-    case bodyweightOnly = "Bodyweight Only"
-
-    var id: String { rawValue }
-
-    var equipmentSet: Set<String> {
-        switch self {
-        case .home:
-            return ["dumbbell", "barbell", "bodyweight", "bands", "kettlebells"]
-        case .commercialGym:
-            return ["dumbbell", "barbell", "bodyweight", "cable", "machine", "kettlebells", "e-z curl bar", "exercise ball", "medicine ball"]
-        case .bodyweightOnly:
-            return ["bodyweight"]
-        }
-    }
-}
 
 struct EquipmentPickerView: View {
-    @Query private var exercises: [Exercise]
-    @AppStorage("selectedEquipment") private var selectedEquipmentRaw: String = "dumbbell,barbell,bodyweight"
-    @Environment(\.dismiss) private var dismiss
+    // Saves selected equipment to UserDefaults as a comma-separated string.
+    // Default applies only until the user customizes their selection.
+    @AppStorage("savedEquipmentList") private var savedEquipmentList: String = "body only,dumbbell,barbell"
 
-    private let commonEquipment = ["dumbbell", "barbell", "bodyweight", "cable", "machine", "kettlebells"]
-
-    private var allEquipmentTypes: [String] {
-        Set(exercises.map { $0.equipmentRequired }).sorted()
-    }
-
-    private var otherEquipment: [String] {
-        allEquipmentTypes.filter { !commonEquipment.contains($0) }
-    }
-
-    private var selectedSet: Set<String> {
-        Set(selectedEquipmentRaw.split(separator: ",").map(String.init))
-    }
+    @State private var selectedEquipment: Set<Exercise.Equipment> = []
 
     var body: some View {
         NavigationStack {
             List {
-                Section("Quick Presets") {
-                    ForEach(EquipmentPreset.allCases) { preset in
-                        Button(preset.rawValue) {
-                            selectedEquipmentRaw = preset.equipmentSet
-                                .intersection(Set(allEquipmentTypes))
-                                .sorted()
-                                .joined(separator: ",")
-                        }
-                    }
-                }
+                Section(header: Text("Available at your gym")) {
+                    ForEach(Exercise.Equipment.allCases, id: \.self) { equipment in
+                        Button {
+                            toggle(equipment)
+                        } label: {
+                            HStack {
+                                Text(equipment.rawValue.capitalized)
+                                    .foregroundStyle(.primary)
 
-                Section("Equipment") {
-                    ForEach(commonEquipment.filter { allEquipmentTypes.contains($0) }, id: \.self) { equipment in
-                        equipmentRow(equipment)
-                    }
-                }
+                                Spacer()
 
-                if !otherEquipment.isEmpty {
-                    DisclosureGroup("Other") {
-                        ForEach(otherEquipment, id: \.self) { equipment in
-                            equipmentRow(equipment)
+                                if selectedEquipment.contains(equipment) {
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .foregroundStyle(Color.accentColor)
+                                        .font(.title3)
+                                } else {
+                                    Image(systemName: "circle")
+                                        .foregroundStyle(.tertiary)
+                                        .font(.title3)
+                                }
+                            }
                         }
                     }
                 }
             }
-            .navigationTitle("Available Equipment")
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                }
+            .navigationTitle("Equipment")
+            .onAppear(perform: loadSavedEquipment)
+            .onChange(of: selectedEquipment) { _, _ in
+                saveEquipment()
             }
         }
     }
 
-    private func equipmentRow(_ equipment: String) -> some View {
-        Button {
-            toggle(equipment)
-        } label: {
-            HStack {
-                Text(equipment.capitalized)
-                Spacer()
-                Text("\(exerciseCount(for: equipment))")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-                if selectedSet.contains(equipment) {
-                    Image(systemName: "checkmark")
-                        .foregroundColor(.blue)
-                }
-            }
-        }
-        .foregroundColor(.primary)
-    }
+    // MARK: - Logic
 
-    private func exerciseCount(for equipment: String) -> Int {
-        exercises.filter { $0.equipmentRequired == equipment }.count
-    }
-
-    private func toggle(_ equipment: String) {
-        var current = selectedSet
-        if current.contains(equipment) {
-            current.remove(equipment)
+    private func toggle(_ equipment: Exercise.Equipment) {
+        if selectedEquipment.contains(equipment) {
+            selectedEquipment.remove(equipment)
         } else {
-            current.insert(equipment)
+            selectedEquipment.insert(equipment)
         }
-        selectedEquipmentRaw = current.sorted().joined(separator: ",")
     }
+
+    private func loadSavedEquipment() {
+        let rawValues = savedEquipmentList.split(separator: ",").map(String.init)
+        selectedEquipment = Set(rawValues.compactMap { Exercise.Equipment(rawValue: $0) })
+    }
+
+    private func saveEquipment() {
+        savedEquipmentList = selectedEquipment
+            .map(\.rawValue)
+            .sorted()
+            .joined(separator: ",")
+    }
+}
+
+#Preview {
+    EquipmentPickerView()
 }

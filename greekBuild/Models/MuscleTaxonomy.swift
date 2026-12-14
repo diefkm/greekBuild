@@ -1,75 +1,87 @@
-//
-//  MuscleTaxonomy.swift
-//  greekBuild
-//
-//  Created by Dief Myoma on 9/7/26.
-//
-
 import Foundation
 
-enum SplitCategory: String, CaseIterable {
-    case push, pull, legs, core, other
-}
+/// Defines the muscle groups mapped exactly to free-exercise-db strings
+/// and assigns them to standard workout splits.
+public enum Muscle: String, CaseIterable, Codable, Hashable {
+    case abdominals = "abdominals"
+    case abductors = "abductors"
+    case adductors = "adductors"
+    case biceps = "biceps"
+    case calves = "calves"
+    case chest = "chest"
+    case forearms = "forearms"
+    case glutes = "glutes"
+    case hamstrings = "hamstrings"
+    case lats = "lats"
+    case lowerBack = "lower back"
+    case middleBack = "middle back"
+    case neck = "neck"
+    case quadriceps = "quadriceps"
+    case shoulders = "shoulders"
+    case traps = "traps"
+    case triceps = "triceps"
 
-enum BodyRegion: String, CaseIterable {
-    case upper, lower, core, other
-}
-
-enum WorkoutFocus: String, CaseIterable, Identifiable {
-    case push = "Push"
-    case pull = "Pull"
-    case legs = "Legs"
-    case upperBody = "Upper Body"
-    case lowerBody = "Lower Body"
-    case fullBody = "Full Body"
-
-    var id: String { rawValue }
-}
-
-enum MuscleTaxonomy {
-    // Maps free-exercise-db's primaryMuscle strings into a push/pull/legs split
-    static func splitCategory(for muscle: String) -> SplitCategory {
-        switch muscle.lowercased() {
-        case "chest", "shoulders", "triceps":
+    /// Standardized Split Mapping (Push / Pull / Legs)
+    public var splitCategory: SplitCategory {
+        switch self {
+        case .chest, .shoulders, .triceps:
             return .push
-        case "lats", "middle back", "lower back", "traps", "biceps", "forearms":
+        case .lats, .middleBack, .lowerBack, .biceps, .forearms, .traps, .neck:
             return .pull
-        case "quadriceps", "hamstrings", "glutes", "calves", "abductors", "adductors":
+        case .quadriceps, .hamstrings, .calves, .glutes, .abductors, .adductors:
             return .legs
-        case "abdominals", "neck":
+        case .abdominals:
             return .core
-        default:
-            return .other
         }
     }
 
-    static func bodyRegion(for muscle: String) -> BodyRegion {
-        switch muscle.lowercased() {
-        case "chest", "shoulders", "triceps", "lats", "middle back", "lower back",
-             "traps", "biceps", "forearms", "neck":
-            return .upper
-        case "quadriceps", "hamstrings", "glutes", "calves", "abductors", "adductors":
-            return .lower
-        case "abdominals":
-            return .core
-        default:
-            return .other
-        }
-    }
-
-    static func matches(_ muscle: String, focus: WorkoutFocus) -> Bool {
-        switch focus {
-        case .push: return splitCategory(for: muscle) == .push
-        case .pull: return splitCategory(for: muscle) == .pull
-        case .legs: return splitCategory(for: muscle) == .legs
-        case .upperBody: return bodyRegion(for: muscle) == .upper
-        case .lowerBody: return bodyRegion(for: muscle) == .lower
-        case .fullBody: return true
+    /// Estimated recovery time in hours.
+    /// Used as the base metric for the Recommendation Engine.
+    public var baseRecoveryTimeHours: Double {
+        switch self {
+        case .quadriceps, .hamstrings, .lats, .chest, .middleBack, .lowerBack, .glutes:
+            return 48.0 // Large muscle groups require more recovery
+        case .shoulders, .triceps, .biceps, .calves, .traps:
+            return 36.0 // Medium muscle groups
+        case .abdominals, .forearms, .neck, .abductors, .adductors:
+            return 24.0 // Smaller/endurance muscle groups recover faster
         }
     }
 }
 
-extension Exercise {
-    var splitCategory: SplitCategory { MuscleTaxonomy.splitCategory(for: primaryMuscle) }
-    var bodyRegion: BodyRegion { MuscleTaxonomy.bodyRegion(for: primaryMuscle) }
+public enum SplitCategory: String, Codable, Hashable, CaseIterable, Identifiable {
+    case push, pull, legs, core, fullBody, upperBody, lowerBody
+
+    public var id: String { rawValue }
+
+    /// Human-readable display label (handles multi-word cases like "Full Body").
+    public var displayName: String {
+        switch self {
+        case .push: return "Push"
+        case .pull: return "Pull"
+        case .legs: return "Legs"
+        case .core: return "Core"
+        case .fullBody: return "Full Body"
+        case .upperBody: return "Upper Body"
+        case .lowerBody: return "Lower Body"
+        }
+    }
+
+    /// Returns whether the given muscle belongs to this split category.
+    public func includes(_ muscle: Muscle) -> Bool {
+        switch self {
+        case .push:
+            return muscle.splitCategory == .push
+        case .pull:
+            return muscle.splitCategory == .pull
+        case .legs, .lowerBody:
+            return muscle.splitCategory == .legs
+        case .core:
+            return muscle.splitCategory == .core
+        case .upperBody:
+            return muscle.splitCategory == .push || muscle.splitCategory == .pull
+        case .fullBody:
+            return true
+        }
+    }
 }
